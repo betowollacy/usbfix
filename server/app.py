@@ -1,5 +1,6 @@
 import json
 import re
+import secrets
 import time
 import urllib.error
 import urllib.request
@@ -10,7 +11,7 @@ from typing import Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -48,6 +49,29 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def security_headers_and_admin_throttle(request: Request, call_next):
+    path = request.url.path
+    if path.startswith("/api/admin/"):
+        auth = request.headers.get("authorization", "")
+        supplied = auth.split(" ", 1)[1].strip() if auth.lower().startswith("bearer ") else ""
+        expected = config.ADMIN_TOKEN or "admin-not-configured"
+        if not secrets.compare_digest(supplied, expected):
+            try:
+                rate_limit(client_ip(request), "admin-auth", limit=8, window=300)
+            except HTTPException as exc:
+                return JSONResponse(status_code=429, content={"detail": exc.detail}, headers={"Retry-After": "300"})
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if path == "/central-restrita-7x9p":
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+    return response
 
 
 @app.on_event("startup")
@@ -150,7 +174,7 @@ def require_admin(authorization: Optional[str] = Header(None)):
     token = ""
     if authorization and authorization.lower().startswith("bearer "):
         token = authorization.split(" ", 1)[1].strip()
-    if token != config.ADMIN_TOKEN:
+    if not secrets.compare_digest(token, config.ADMIN_TOKEN):
         raise HTTPException(status_code=401, detail="não autorizado")
 
 
