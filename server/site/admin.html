@@ -125,7 +125,7 @@ let adminToken = sessionStorage.getItem('tunnel.admin') || '';
 let plans = [];
 let testEnabled = false;
 
-function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 
 async function api(method, path, body){
   const headers = {'Content-Type':'application/json', 'Authorization':'Bearer '+adminToken};
@@ -249,11 +249,11 @@ async function loadUsers(){
   for(const u of users){
     const tr = document.createElement('tr');
     const label = ({active:'Ativa', pending:'Pendente', blocked:'Bloqueada', expired:'Expirada'}[u.statusRaw]) || u.statusRaw;
-    tr.innerHTML = '<td><b>'+(u.email||u.username)+'</b></td>'+
-      '<td><span class="pill '+u.statusRaw+'" title="'+u.status+'">'+label+'</span>'+
+    tr.innerHTML = '<td><b>'+esc(u.email||u.username)+'</b></td>'+
+      '<td><span class="pill '+esc(u.statusRaw)+'" title="'+esc(u.status)+'">'+esc(label)+'</span>'+
       (u.testMode ? ' <span class="pill active" title="Teste ativado manualmente">teste</span>' : '')+
       (u.lifetime ? ' <span class="pill active" title="Licença vitalícia (parceiro)">vitalícia</span>' : '')+'</td>'+
-      '<td>'+(u.endpoint ? u.endpoint+':'+u.port : '—')+'</td>'+
+      '<td>'+(u.endpoint ? esc(u.endpoint)+':'+esc(u.port) : '—')+'</td>'+
       '<td>'+(u.validUntil ? new Date(u.validUntil).toLocaleDateString('pt-BR') : '—')+'</td>'+
       '<td><div class="actions">'+
         '<button class="btn ghost small" data-a="approve">Liberar 30d</button>'+
