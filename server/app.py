@@ -504,9 +504,19 @@ def comprar_page():
     return FileResponse(SITE_DIR / "comprar.html", headers={"Cache-Control": "no-store"})
 
 
-@app.get("/admin", include_in_schema=False)
+@app.get("/central-restrita-7x9p", include_in_schema=False)
 def admin_page():
     return FileResponse(SITE_DIR / "admin.html", headers={"Cache-Control": "no-store"})
+
+
+@app.api_route("/admin", methods=["GET", "HEAD"], include_in_schema=False)
+def legacy_admin_page():
+    raise HTTPException(status_code=404, detail="Not Found")
+
+
+@app.api_route("/admin.html", methods=["GET", "HEAD"], include_in_schema=False)
+def legacy_admin_file():
+    raise HTTPException(status_code=404, detail="Not Found")
 
 
 @app.get("/plan")
@@ -710,6 +720,9 @@ def admin_set_password(body: AdminPasswordBody, authorization: Optional[str] = H
 
 @app.get("/{path:path}", include_in_schema=False)
 def site_static(path: str):
+    # Nunca exponha o arquivo físico do painel por caminhos estáticos antigos.
+    if path.strip("/").lower() in {"admin.html", "admin"}:
+        raise HTTPException(status_code=404, detail="Not Found")
     base = SITE_DIR.resolve()
     target = (base / path).resolve()
     if not str(target).startswith(str(base)):
