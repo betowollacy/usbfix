@@ -121,6 +121,7 @@
 
 <script>
 const $ = s => document.querySelector(s);
+try{ localStorage.removeItem('tunnel.admin'); }catch(_){}
 let adminToken = sessionStorage.getItem('tunnel.admin') || '';
 let plans = [];
 let testEnabled = false;
